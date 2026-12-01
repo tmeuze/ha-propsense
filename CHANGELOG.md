@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Rule editor pickers follow the domain.** After choosing a domain, the Devices, Entities, Capabilities, Integrations, Manufacturers and Models pickers list only what fits it. Exclude follows the include domains unless it has its own. Values already chosen stay listed.
 - **Display options** on the Settings tab: text size, high contrast and reduce motion, remembered per browser.
 - **Narrow screens:** rule buttons, the editor and the tabs now wrap, so nothing runs off a 320 pixel screen. Controls are at least 44 pixels high on touch screens, and keyboard focus is visible.
 - Error messages end with a next step and offer **Try again**.
