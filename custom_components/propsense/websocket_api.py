@@ -24,6 +24,7 @@ from homeassistant.helpers import entity_registry as er
 from .api import async_get_registry
 from .const import ASSISTANT_LABELS, ASSISTANTS, DOMAIN
 from .engine import SELECTOR_FIELDS, Settings, parse_condition
+from .run_once import BY_DEVICE, BY_ENTITY, MAX_DELAY, find_matches
 
 _SELECTOR = vol.Schema({vol.Optional(f): [str] for f in SELECTOR_FIELDS})
 _RULE = vol.Schema(
@@ -67,6 +68,10 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_explain,
         ws_apply,
         ws_dashboard_resolve,
+        ws_runonce_matches,
+        ws_runonce_start,
+        ws_runonce_stop,
+        ws_runonce_status,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -345,3 +350,96 @@ def ws_dashboard_resolve(hass, connection, msg) -> None:
             ),
         },
     )
+
+
+_SELECTION = {
+    vol.Optional("include", default=dict): _SELECTOR,
+    vol.Optional("exclude", default=dict): _SELECTOR,
+    vol.Required("by"): vol.In((BY_DEVICE, BY_ENTITY)),
+}
+
+
+def _check_conditions(msg: dict[str, Any]) -> None:
+    for which in ("include", "exclude"):
+        for text in msg[which].get("conditions", []):
+            try:
+                parse_condition(text)
+            except ValueError as err:
+                raise vol.Invalid(str(err)) from err
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "propsense/runonce/matches", **_SELECTION}
+)
+@websocket_api.async_response
+async def ws_runonce_matches(hass, connection, msg) -> None:
+    manager = _manager(hass, connection, msg)
+    if manager is None:
+        return
+    try:
+        _check_conditions(msg)
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    connection.send_result(
+        msg["id"],
+        find_matches(hass, manager.settings, msg["include"], msg["exclude"], msg["by"]),
+    )
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "propsense/runonce/start",
+        **_SELECTION,
+        vol.Required("keys"): [str],
+        vol.Required("actions"): list,
+        vol.Optional("delay", default=0): vol.All(
+            vol.Coerce(float), vol.Range(min=0, max=MAX_DELAY)
+        ),
+    }
+)
+@websocket_api.async_response
+async def ws_runonce_start(hass, connection, msg) -> None:
+    manager = _manager(hass, connection, msg)
+    if manager is None:
+        return
+    try:
+        _check_conditions(msg)
+        status = await manager.run_once.async_start(
+            manager.settings,
+            include=msg["include"],
+            exclude=msg["exclude"],
+            by=msg["by"],
+            keys=msg["keys"],
+            actions=msg["actions"],
+            delay=msg["delay"],
+            # Carries the user, so the log shows who caused what the run did.
+            context=connection.context(msg),
+        )
+    except vol.Invalid as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    connection.send_result(msg["id"], {"run": status})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "propsense/runonce/stop"})
+@callback
+def ws_runonce_stop(hass, connection, msg) -> None:
+    manager = _manager(hass, connection, msg)
+    if manager is None:
+        return
+    manager.run_once.stop()
+    connection.send_result(msg["id"], {"run": manager.run_once.status()})
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "propsense/runonce/status"})
+@callback
+def ws_runonce_status(hass, connection, msg) -> None:
+    manager = _manager(hass, connection, msg)
+    if manager is None:
+        return
+    connection.send_result(msg["id"], {"run": manager.run_once.status()})

@@ -8,6 +8,8 @@ This is PropSense's own security posture. To report a vulnerability, open a priv
 - `propsense/dashboard/resolve` is open to any logged-in user, because the dashboard strategy runs in their browser. It returns only entity ids the caller can already read through Home Assistant's state API, filtered by each section's audience. It exposes nothing new.
 - A rule can run Home Assistant actions (the run action), so anyone who can edit rules can cause actions. That is why editing is restricted to administrators.
 
+- Run once lets an administrator run any Home Assistant actions on a selection. It is administrator only, asks for confirmation, matches the selection again on the server, and records the user in the context of what it runs.
+
 ## What an audience protects
 
 Audiences on dashboards are a presentation filter. Every logged-in user can still read every state through the API, and Home Assistant has no per-entity permissions. The voice expose action is the only boundary PropSense enforces, and it limits what an assistant can see. See [Dashboards](dashboards.md).

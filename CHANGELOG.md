@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
+- **Run once** tab: select devices or entities with the rule filters, untick any to leave out, and run actions on each one, one at a time, with an optional delay. Shows each result and can be stopped. Administrators only; nothing is saved as a rule.
+- New filter **Device also has integration**: under Exclude, leaves out every entity on devices that another integration already tracks.
 - **Rule editor pickers follow the domain.** After choosing a domain, the Devices, Entities, Capabilities, Integrations, Manufacturers and Models pickers list only what fits it. Exclude follows the include domains unless it has its own. Values already chosen stay listed.
 - **Display options** on the Settings tab: text size, high contrast and reduce motion, remembered per browser.
 - **Narrow screens:** rule buttons, the editor and the tabs now wrap, so nothing runs off a 320 pixel screen. Controls are at least 44 pixels high on touch screens, and keyboard focus is visible.

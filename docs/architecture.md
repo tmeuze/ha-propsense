@@ -11,6 +11,7 @@ PropSense is a Home Assistant custom integration with a pure rules engine in the
 | `engine.py` | The rules engine. It has no Home Assistant imports. It evaluates selectors against a snapshot of facts and produces a plan, an explanation, or a list of changes. |
 | `snapshot.py` | Builds the facts the engine needs (labels, areas, integration, state and so on) from Home Assistant's registries and state machine. |
 | `manager.py` | Owns the rules and settings, listens for changes, debounces them, runs the engine, applies the plan through the actions, and enforces the safety limits and the loop breaker. |
+| `run_once.py` | Matches a selection and runs actions on each item once, in the background. It is separate from the rules. |
 | `api.py` | The extension API. It defines `ActionType` and the registry that built-in and third-party actions register with. |
 | `*_action.py` | The built-in actions: expose, group, schedule, metrics, label, aliases, flag, run and dashboard. |
 | `websocket_api.py` | The commands behind the panel (administrators only), plus `propsense/dashboard/resolve`, which any logged-in user may call. |

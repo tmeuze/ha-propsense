@@ -19,6 +19,9 @@ groups relate in Home Assistant. Rules:
 * Capabilities are tags read from the state of lights, covers, fans and
   climate entities (see ``capabilities_of``). Entities without a state, or of
   other domains, have none.
+* A device's integrations are the platforms of all its registry entities,
+  disabled ones included: some integrations mark another integration's device
+  by adding an entity to it.
 * Disabled entities are skipped. Entities that exist only in the state
   machine (no registry entry) are included with whatever their state says.
 """
@@ -164,6 +167,20 @@ def build_facts(
         for member in expand_group(hass, gid):
             membership.setdefault(member, set()).add(gid)
 
+    platforms: dict[str, frozenset[str]] = {}
+
+    def device_platforms(device_id: str | None) -> frozenset[str]:
+        if not device_id:
+            return frozenset()
+        if device_id not in platforms:
+            platforms[device_id] = frozenset(
+                e.platform
+                for e in er.async_entries_for_device(
+                    ent_reg, device_id, include_disabled_entities=True
+                )
+            )
+        return platforms[device_id]
+
     facts: list[EntityFacts] = []
     seen: set[str] = set()
 
@@ -209,6 +226,7 @@ def build_facts(
                 ),
                 name=_display_name(hass, entry),
                 label_names=label_names(labels),
+                device_integrations=device_platforms(entry.device_id),
                 **_live(hass, entry.entity_id),
             )
         )

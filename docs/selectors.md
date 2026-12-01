@@ -13,6 +13,7 @@ A selector is a set of optional fields. Each field takes a list of values.
 | `groups` | Members of a group, including nested groups |
 | `capabilities` | Tags read from the entity's state (see below) |
 | `integrations`, `manufacturers`, `models` | Where the entity comes from, and its device's manufacturer and model |
+| `device_integrations` | Every entity on a device that has at least one entity, disabled ones included, from one of these integrations. See [Run once](run-once.md#skipping-devices-another-integration-already-tracks) |
 | `entity_categories` | `primary` (no category), `config` or `diagnostic` |
 | `name_patterns`, `label_patterns` | Wildcard patterns on names, or on label names |
 | `states`, `conditions` | The entity's current state or an attribute (see below) |

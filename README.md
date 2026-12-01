@@ -55,11 +55,12 @@ Because rules are the single source of truth, an empty or wrong rule set un-expo
 
 ## Usage
 
-The PropSense panel has four tabs.
+The PropSense panel has five tabs.
 
 | Tab | What it is for |
 |---|---|
 | Rules | Add, edit, duplicate, switch on and off, and delete rules. Rules are grouped by what they do, with search and filters. The editor shows a live preview of what a rule selects. |
+| Run once | Pick devices or entities, untick any you want to leave out, and run actions on each one a single time. See [Run once](docs/run-once.md). |
 | Status | The last result for each action, a dry run, **Apply now**, running timers and the next scheduled runs. |
 | Explain | Pick an entity and see which rules select it, which exclude it, and what each action would do to it. |
 | Settings | Managed assistants, blocked domains, the size limit, label inheritance, dry run, the permissions for third-party actions and sending data, and the display options. |
@@ -97,6 +98,7 @@ A rules engine with no Home Assistant code in it decides which entities each rul
 | [Documentation index](docs/README.md) | Every document, with a line on what it covers. |
 | [Actions](docs/actions.md) | What each action does and what it will not do. |
 | [Selectors and settings](docs/selectors.md) | The selector fields, how rules combine, and every setting. |
+| [Run once](docs/run-once.md) | Running actions on a set of devices or entities a single time. |
 | [Dashboards](docs/dashboards.md) | Building a dashboard from rules, and what audiences do and don't protect. |
 | [Metrics](docs/metrics.md) | Shipping numeric history, and the limits on it. |
 | [Accessibility](docs/accessibility.md) | The display options, and what was tested. |

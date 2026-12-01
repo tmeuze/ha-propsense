@@ -28,6 +28,8 @@ Checked by hand in the browser built into the Claude desktop app (Chromium), aga
 
 These checks found three problems, now fixed. The text size option changed only the title. At 320 pixels the rule buttons and the editor ran past the edge. High contrast gave every tab the same underline, so only colour marked the current one.
 
+The Run once tab was added later and measured only at 320 pixels with the Largest text, with a list of six devices: no overflow and no short touch targets among the controls measured. It was not measured at other widths.
+
 ## Not tested (VERIFY)
 
 - Completing a whole task with the keyboard only.
