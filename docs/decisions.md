@@ -97,3 +97,21 @@ Significant choices, with what each cost and what would justify revisiting it. E
 **Chosen:** Text size, high contrast and reduce motion, remembered per browser. Colour scheme follows Home Assistant's theme.
 
 **Cost:** Home Assistant's own form fields appear to ignore the text size. The first version set the size on the panel element itself, which changed only the title. It is now set on the panel's own containers. What was tested is in [accessibility.md](accessibility.md).
+
+## 13. A generic "device also has integration" filter
+
+**Chosen:** A selector field, `device_integrations`, matches every entity on a device that has an entity from a listed integration, disabled entities included. Under Exclude it leaves out devices another integration already tracks.
+
+**Why:** The first need was to skip devices already linked to an inventory integration, which marks them by adding a sensor. PropSense is a public project, so it checks for the sensor generically and has no code for any one integration.
+
+**Cost:** It only works for integrations that add an entity to the device. It was designed from that integration's source and has not been tried against it live (VERIFY).
+
+## 14. Run once is separate from the rules
+
+**Chosen:** A Run once tab selects with the rule filters, lets the administrator untick items, and runs actions one at a time by device or entity. Nothing is saved.
+
+**Cost:** A job you repeat has to be set up again. A restart or a settings change ends a run.
+
+**Rejected:** A "once per device" option on the run action, and a built-in template for one integration's action. A standing rule is the wrong tool for a one-time job, and a delay inside a rule would hold up other rules.
+
+**Revisit if:** People rebuild the same setup often enough that saving setups is worth it.

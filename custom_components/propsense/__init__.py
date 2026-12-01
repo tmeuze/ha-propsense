@@ -30,6 +30,7 @@ from .flag_action import FlagAction
 from .label_action import ApplyLabelAction
 from .metrics_action import MetricsAction
 from .run_action import RunActionsAction
+from .run_once import RunOnce
 from .schedule_action import ScheduleAction
 from .const import DOMAIN
 from .panel import async_register_panel, async_remove_panel
@@ -80,6 +81,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PropSenseConfigEntry) ->
 
     manager = ExposureManager(hass, entry)
     entry.runtime_data = manager
+    manager.run_once = RunOnce(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await manager.async_start()

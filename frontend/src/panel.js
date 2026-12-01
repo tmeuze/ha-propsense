@@ -10,6 +10,7 @@ const SELECTOR_FIELDS = [
   ["groups", "Groups"],
   ["capabilities", "Capabilities"],
   ["integrations", "Integrations"],
+  ["device_integrations", "Device also has integration"],
   ["manufacturers", "Manufacturers"],
   ["models", "Models"],
   ["entity_categories", "Entity categories"],
@@ -98,9 +99,10 @@ const condText = (c) =>
   `${c.source === "state" ? "state" : `attr:${c.attr.trim()}`} ${c.op} ${c.op === "between" ? `${String(c.a).trim()} ${String(c.b).trim()}` : String(c.a).trim()}`;
 // Shown under "More filters" so the common ones stay uncluttered.
 const ADVANCED_FIELDS = [
-  "integrations", "manufacturers", "models", "entity_categories", "name_patterns", "label_patterns",
+  "integrations", "device_integrations", "manufacturers", "models", "entity_categories", "name_patterns", "label_patterns",
 ];
 const FIELD_HELP = {
+  device_integrations: "Matches every entity on a device that has an entity from one of these integrations. Under Exclude, it leaves out devices another integration already tracks.",
   integrations: "Where the entity comes from, for example hue or zha.",
   manufacturers: "Of the entity's device. Wildcards work: IKEA*.",
   models: "Of the entity's device. Wildcards work.",
@@ -140,6 +142,7 @@ const KEEP_FIELDS = ["device_classes"];
 const TOKENS_PER_ENTITY = 26;
 const TABS = [
   ["rules", "Rules"],
+  ["runonce", "Run once"],
   ["status", "Status"],
   ["explain", "Explain"],
   ["settings", "Settings"],
@@ -300,6 +303,8 @@ class PropSensePanel extends LitElement {
     _query: { state: true },
     _collapsed: { state: true },
     _display: { state: true },
+    _once: { state: true },
+    _onceRun: { state: true },
   };
 
   constructor() {
@@ -309,6 +314,11 @@ class PropSensePanel extends LitElement {
     this._query = "";
     this._collapsed = loadCollapsed();
     this._display = loadDisplay();
+    this._once = {
+      include: emptySelector(), exclude: emptySelector(), by: "device",
+      actions: [], delay: 0, matches: null, unticked: [], problem: "",
+    };
+    this._onceRun = null;
     this._data = null;
     this._error = "";
     this._busy = false;
@@ -322,6 +332,12 @@ class PropSensePanel extends LitElement {
     this._choosing = false;
     this._toastMsg = "";
     this._previewTimer = null;
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    clearTimeout(this._pollTimer);
+    clearTimeout(this._matchTimer);
   }
 
   async connectedCallback() {
@@ -494,10 +510,15 @@ class PropSensePanel extends LitElement {
     this._schedulePreview();
   }
 
+  // The filter widgets edit whichever form is on screen: a rule, or Run once.
+  _form() {
+    return this._tab === "runonce" ? this._once : this._editing;
+  }
+
   _setSelector(which, field, value) {
-    this._setEditing({
-      [which]: { ...this._editing[which], [field]: value || [] },
-    });
+    const patch = { [which]: { ...this._form()[which], [field]: value || [] } };
+    if (this._tab === "runonce") this._setOnce(patch, true);
+    else this._setEditing(patch);
   }
 
   _schedulePreview() {
@@ -569,6 +590,169 @@ class PropSensePanel extends LitElement {
     this._setEditing({ actions: this._editing.actions.filter((_, j) => j !== i) });
   }
 
+  // ------------------------------------------------------------ run once
+
+  _openTab(id) {
+    this._tab = id;
+    if (id === "runonce") {
+      this._pollRun();
+      this._scheduleMatches();
+    }
+  }
+
+  _setOnce(patch, selectionChanged = false) {
+    // A changed selection clears the list: nothing can run until it is reviewed again.
+    this._once = { ...this._once, ...patch, ...(selectionChanged ? { matches: null, unticked: [] } : {}) };
+    if (selectionChanged) this._scheduleMatches();
+  }
+
+  _scheduleMatches() {
+    clearTimeout(this._matchTimer);
+    this._matchTimer = setTimeout(() => this._loadMatches(), 400);
+  }
+
+  async _loadMatches() {
+    const { include, exclude, by } = this._once;
+    const asked = JSON.stringify([include, exclude, by]);
+    let patch;
+    try {
+      patch = { matches: await this._ws({ type: "propsense/runonce/matches", include, exclude, by }), problem: "" };
+    } catch (err) {
+      patch = { matches: null, problem: `Could not list matches: ${err.message || String(err)}. Check the filters.` };
+    }
+    // Ignore an answer to a selection that has since changed.
+    const now = this._once;
+    if (asked === JSON.stringify([now.include, now.exclude, now.by])) this._once = { ...now, ...patch };
+  }
+
+  _ticked() {
+    return (this._once.matches?.items || []).filter((i) => !this._once.unticked.includes(i.key));
+  }
+
+  _tick(key, on) {
+    const rest = this._once.unticked.filter((k) => k !== key);
+    this._setOnce({ unticked: on ? rest : [...rest, key] });
+  }
+
+  async _pollRun() {
+    clearTimeout(this._pollTimer);
+    try {
+      this._onceRun = (await this._ws({ type: "propsense/runonce/status" })).run;
+    } catch (_) {
+      return; // the integration is reloading; opening the tab again asks again
+    }
+    if (this._onceRun?.state === "running") this._pollTimer = setTimeout(() => this._pollRun(), 1000);
+  }
+
+  async _startOnce() {
+    const { include, exclude, by, actions, delay } = this._once;
+    const keys = this._ticked().map((i) => i.key);
+    const noun = by === "device" ? (keys.length === 1 ? "device" : "devices") : keys.length === 1 ? "entity" : "entities";
+    if (!confirm(`Run these actions on ${keys.length} ${noun}? They run for real and cannot be undone from here.`)) return;
+    await this._run(async () => {
+      const result = await this._ws({ type: "propsense/runonce/start", include, exclude, by, keys, actions, delay });
+      this._onceRun = result.run;
+      this._pollRun();
+    });
+  }
+
+  async _stopOnce() {
+    await this._run(async () => {
+      await this._ws({ type: "propsense/runonce/stop" });
+      await this._pollRun();
+    });
+  }
+
+  _renderRunOnce() {
+    const o = this._once;
+    const run = this._onceRun;
+    const running = run?.state === "running";
+    const items = o.matches?.items || [];
+    const ticked = this._ticked();
+    const skipped = Object.entries(o.matches?.skipped || {});
+    const unit = o.by === "device" ? "devices" : "entities";
+    const dryRun = this._data.settings.dry_run;
+    return html`
+      <h2>Run once</h2>
+      <p class="muted">Pick devices or entities, check the list, then run actions on each one, one at a time. Nothing is saved as a rule, and nothing runs until you confirm.</p>
+      ${run ? this._renderOnceRun(run) : nothing}
+      <ha-card class="pad">
+        <h3>1 · What should it run on?</h3>
+        <div class="field">
+          <div class="label">Run once for each</div>
+          <div class="chips" role="group" aria-label="Run once for each">
+            ${[["device", "Device"], ["entity", "Entity"]].map(([id, label]) => html`<button
+              class="chip ${o.by === id ? "on" : ""}" aria-pressed=${o.by === id ? "true" : "false"}
+              @click=${() => o.by !== id && this._setOnce({ by: id }, true)}>${label}</button>`)}
+          </div>
+        </div>
+        ${this._renderSelectorFields("include")}
+        <details ?open=${!isEmptySel(o.exclude)}>
+          <summary>Exclude (optional)</summary>
+          ${this._renderSelectorFields("exclude")}
+        </details>
+      </ha-card>
+
+      <ha-card class="pad">
+        <div class="row">
+          <h3>2 · Check the list</h3>
+          <button @click=${() => this._loadMatches()}>Refresh</button>
+        </div>
+        ${o.problem ? html`<div class="warn-text">${o.problem}</div>` : nothing}
+        ${items.length
+          ? html`<div class="row">
+                <span>${ticked.length} of ${items.length} ${unit} ticked</span>
+                <span>
+                  <button @click=${() => this._setOnce({ unticked: [] })}>Tick all</button>
+                  <button @click=${() => this._setOnce({ unticked: items.map((i) => i.key) })}>Untick all</button>
+                </span>
+              </div>
+              <ul class="entities">
+                ${items.map((i) => html`<li><label class="check">
+                  <input type="checkbox" .checked=${!o.unticked.includes(i.key)} @change=${(e) => this._tick(i.key, e.target.checked)} />
+                  <span>${i.name}<div class="muted">${i.entity_ids.join(", ")}</div></span>
+                </label></li>`)}
+              </ul>`
+          : html`<p class="muted">${o.matches ? `No ${unit} match.` : "No list yet."} Fill in at least one filter under “What should it run on?”.</p>`}
+        ${skipped.length
+          ? html`<details><summary>Left out: ${skipped.length}</summary>
+              <ul class="entities">${skipped.map(([id, why]) => html`<li><span>${id}</span><span class="muted">${why}</span></li>`)}</ul></details>`
+          : nothing}
+      </ha-card>
+
+      <ha-card class="pad">
+        <h3>3 · What should happen to each one?</h3>
+        <p class="muted">In templates you can use <code>name</code>, <code>entity_id</code> and <code>device_id</code>${o.by === "device" ? html`, plus <code>entity_ids</code>` : nothing}. For example <code>{{ device_id }}</code>. Here <code>device_id</code> is a value, so do not call it as a function.</p>
+        <ha-selector .hass=${this.hass} .selector=${{ action: {} }} .value=${o.actions}
+          @value-changed=${(e) => this._setOnce({ actions: e.detail.value || [] })}></ha-selector>
+        <div class="field">
+          <div class="label">Seconds to wait between items</div>
+          <input type="number" min="0" max="3600" .value=${String(o.delay)}
+            @input=${(e) => this._setOnce({ delay: Math.min(3600, Math.max(0, parseInt(e.target.value || "0", 10) || 0)) })} />
+        </div>
+        ${dryRun ? html`<div class="warn-text">Dry run is on, so nothing can run. Turn it off in Settings.</div>` : nothing}
+        <p class="muted">Actions can create or change real things. Try one item first.</p>
+        <button class="primary" ?disabled=${this._busy || running || dryRun || !ticked.length || !o.actions.length}
+          @click=${this._startOnce}>Run on ${ticked.length} ${unit}</button>
+      </ha-card>
+    `;
+  }
+
+  _renderOnceRun(run) {
+    const count = (status) => run.items.filter((i) => i.status === status).length;
+    const title = { running: "Running", finished: "Finished", stopped: "Stopped" }[run.state] || run.state;
+    return html`<ha-card class="pad">
+      <div class="row">
+        <h3 role="status">${title}: ${count("done")} done, ${count("failed")} failed, ${run.items.length} in the run</h3>
+        ${run.state === "running" ? html`<button class="danger" @click=${this._stopOnce}>Stop after this item</button>` : nothing}
+      </div>
+      <ul class="entities">
+        ${run.items.map((i) => html`<li><span>${i.name}${i.error ? html`<div class="warn-text">${i.error}</div>` : nothing}</span><span class="muted">${i.status}</span></li>`)}
+      </ul>
+      <p class="muted">“Done” means the actions finished without an error. A condition that stops them early also shows as done.</p>
+    </ha-card>`;
+  }
+
   // ------------------------------------------------------------- display
 
   updated() {
@@ -623,7 +807,7 @@ class PropSensePanel extends LitElement {
           ([id, label]) => html`<button
             class="tab ${this._tab === id ? "active" : ""}"
             aria-current=${this._tab === id ? "page" : "false"}
-            @click=${() => (this._tab = id)}
+            @click=${() => this._openTab(id)}
           >${label}</button>`
         )}
       </div>
@@ -641,6 +825,8 @@ class PropSensePanel extends LitElement {
   _renderTab() {
     if (this._editing && this._tab === "rules") return this._renderEditor();
     switch (this._tab) {
+      case "runonce":
+        return this._renderRunOnce();
       case "status":
         return this._renderStatus();
       case "explain":
@@ -803,8 +989,8 @@ class PropSensePanel extends LitElement {
   // The domains the other pickers narrow to. Exclude narrows what include selected,
   // so with no domains of its own it follows include's.
   _pickerDomains(which) {
-    const own = this._editing?.[which]?.domains || [];
-    return own.length || which !== "exclude" ? own : this._editing?.include?.domains || [];
+    const own = this._form()?.[which]?.domains || [];
+    return own.length || which !== "exclude" ? own : this._form()?.include?.domains || [];
   }
 
   // Integrations, manufacturers or models that have an entity in one of these domains.
@@ -826,7 +1012,7 @@ class PropSensePanel extends LitElement {
   _selectorFor(field, which) {
     const narrow = this._pickerDomains(which);
     // A value already chosen stays listed, so narrowing never hides part of a rule.
-    const chosen = this._editing?.[which]?.[field] || [];
+    const chosen = this._form()?.[which]?.[field] || [];
     switch (field) {
       case "labels":
         return { label: { multiple: true } };
@@ -851,6 +1037,8 @@ class PropSensePanel extends LitElement {
         };
       case "entity_categories":
         return { select: { multiple: true, options: CATEGORY_OPTIONS } };
+      case "device_integrations":
+        return { select: { multiple: true, custom_value: true, options: this._data?.choices?.integrations || [] } };
       case "integrations":
       case "manufacturers":
       case "models":
@@ -874,7 +1062,7 @@ class PropSensePanel extends LitElement {
   }
 
   _renderSelectorFields(which) {
-    const sel = this._editing[which];
+    const sel = this._form()[which];
     const field = ([name, label]) => html`<div class="field">
       <div class="label">${label}</div>
       ${FIELD_HELP[name] ? html`<div class="muted help">${FIELD_HELP[name]}</div>` : nothing}
@@ -901,20 +1089,26 @@ class PropSensePanel extends LitElement {
       </details>`;
   }
 
+  _condKey() {
+    return this._tab === "runonce" ? "_condOnce" : "_condDrafts";
+  }
+
   _condRows(which) {
-    // Rows live here (not only in the rule) so half-filled ones survive edits.
-    if (!this._condDrafts) {
-      this._condDrafts = {
-        include: (this._editing.include.conditions || []).map(parseCond),
-        exclude: (this._editing.exclude.conditions || []).map(parseCond),
+    // Rows live here (not only in the form) so half-filled ones survive edits.
+    const key = this._condKey();
+    if (!this[key]) {
+      this[key] = {
+        include: (this._form().include.conditions || []).map(parseCond),
+        exclude: (this._form().exclude.conditions || []).map(parseCond),
       };
     }
-    return this._condDrafts[which];
+    return this[key][which];
   }
 
   _setCondRows(which, rows) {
-    this._condDrafts[which] = rows;
+    this[this._condKey()][which] = rows;
     this._setSelector(which, "conditions", rows.filter(condComplete).map(condText));
+    this.requestUpdate();
   }
 
   _renderConditions(which, label) {

@@ -1,10 +1,10 @@
 # Where this got to
 
-Current as of version 0.11.0. Read this first if you are picking the project up.
+Current as of version 0.12.0. Read this first if you are picking the project up.
 
 ## What works
 
-All nine built-in actions are implemented and covered by tests (expose, group, schedule, metrics, label, aliases, flag, run and dashboard). The sidebar panel has Rules, Status, Explain and Settings tabs. The dashboard strategy builds dashboards from rules. The loop breaker, dry run and size limit are in place. CI runs hassfest, the HACS check, the test suite and a check that the committed panel bundle is up to date.
+Run once and all nine built-in actions are implemented and covered by tests (expose, group, schedule, metrics, label, aliases, flag, run and dashboard). The sidebar panel has Rules, Status, Explain and Settings tabs. The dashboard strategy builds dashboards from rules. The loop breaker, dry run and size limit are in place. CI runs hassfest, the HACS check, the test suite and a check that the committed panel bundle is up to date.
 
 ## What was verified, and what was not
 
@@ -20,6 +20,8 @@ Not verified:
 
 ## Known gaps
 
+- Run once was tried in a live dev instance with a notification action only. Stopping a run and a failing item are covered by tests, not tried in the panel. The **Device also has integration** filter has not been tried against a real integration that marks another's devices (VERIFY).
+- Run once does not save setups.
 - Audiences take raw user ids, so choosing one in the panel means typing an id. A picker with user names would be better.
 - The Python interpreter exits with a segmentation fault at shutdown on the Home Assistant 2026.10 beta with pyenv Python 3.14. It happens with and without PropSense loaded and is not understood. Development instances are stopped with `kill -9`.
 - Grant to child instances belongs to ha-unity and is built on the extension API, not in this repository.

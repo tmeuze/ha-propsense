@@ -40,6 +40,7 @@ SELECTOR_FIELDS = (
     "groups",
     "capabilities",
     "integrations",
+    "device_integrations",
     "manufacturers",
     "models",
     "entity_categories",
@@ -184,6 +185,8 @@ class EntityFacts:
     state: str | None = None
     attributes: Mapping[str, Any] = field(default_factory=dict, compare=False)
     label_names: frozenset[str] = frozenset()  # names of the labels in ``labels``
+    # Every integration with an entity on this entity's device, its own included.
+    device_integrations: frozenset[str] = frozenset()
 
     @property
     def domain(self) -> str:
@@ -202,6 +205,7 @@ class Selector:
     groups: frozenset[str] = frozenset()
     capabilities: frozenset[str] = frozenset()
     integrations: frozenset[str] = frozenset()
+    device_integrations: frozenset[str] = frozenset()
     manufacturers: frozenset[str] = frozenset()
     models: frozenset[str] = frozenset()
     entity_categories: frozenset[str] = frozenset()
@@ -251,6 +255,11 @@ class Selector:
         if self.integrations and (facts.integration or "").casefold() not in {
             i.casefold() for i in self.integrations
         }:
+            return False
+        if self.device_integrations and not (
+            {i.casefold() for i in self.device_integrations}
+            & {i.casefold() for i in facts.device_integrations}
+        ):
             return False
         if self.manufacturers and not _glob(self.manufacturers, facts.manufacturer):
             return False
