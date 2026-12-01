@@ -116,24 +116,24 @@ const CATEGORY_OPTIONS = [
   { value: "diagnostic", label: "Diagnostic" },
 ];
 const CAPABILITY_OPTIONS = [
-  { value: "onoff", label: "Light: on/off only" },
-  { value: "brightness", label: "Light: brightness" },
-  { value: "color_temp", label: "Light: white temperature" },
-  { value: "color", label: "Light: color" },
-  { value: "white", label: "Light: white channel" },
-  { value: "position", label: "Cover: set position" },
-  { value: "tilt", label: "Cover: set tilt" },
-  { value: "speed", label: "Fan: speed" },
-  { value: "oscillate", label: "Fan: oscillate" },
-  { value: "direction", label: "Fan: direction" },
-  { value: "preset", label: "Fan: preset modes" },
-  { value: "heat", label: "Climate: heat" },
-  { value: "cool", label: "Climate: cool" },
-  { value: "heat_cool", label: "Climate: heat/cool" },
-  { value: "auto", label: "Climate: auto" },
-  { value: "dry", label: "Climate: dry" },
-  { value: "fan_only", label: "Climate: fan only" },
-  { value: "target_temp", label: "Climate: target temperature" },
+  { value: "onoff", domain: "light", label: "Light: on/off only" },
+  { value: "brightness", domain: "light", label: "Light: brightness" },
+  { value: "color_temp", domain: "light", label: "Light: white temperature" },
+  { value: "color", domain: "light", label: "Light: color" },
+  { value: "white", domain: "light", label: "Light: white channel" },
+  { value: "position", domain: "cover", label: "Cover: set position" },
+  { value: "tilt", domain: "cover", label: "Cover: set tilt" },
+  { value: "speed", domain: "fan", label: "Fan: speed" },
+  { value: "oscillate", domain: "fan", label: "Fan: oscillate" },
+  { value: "direction", domain: "fan", label: "Fan: direction" },
+  { value: "preset", domain: "fan", label: "Fan: preset modes" },
+  { value: "heat", domain: "climate", label: "Climate: heat" },
+  { value: "cool", domain: "climate", label: "Climate: cool" },
+  { value: "heat_cool", domain: "climate", label: "Climate: heat/cool" },
+  { value: "auto", domain: "climate", label: "Climate: auto" },
+  { value: "dry", domain: "climate", label: "Climate: dry" },
+  { value: "fan_only", domain: "climate", label: "Climate: fan only" },
+  { value: "target_temp", domain: "climate", label: "Climate: target temperature" },
 ];
 // The engine also matches device classes; the editor keeps them untouched.
 const KEEP_FIELDS = ["device_classes"];
@@ -800,7 +800,33 @@ class PropSensePanel extends LitElement {
 
   // ---------------------------------------------------------------- editor
 
-  _selectorFor(field) {
+  // The domains the other pickers narrow to. Exclude narrows what include selected,
+  // so with no domains of its own it follows include's.
+  _pickerDomains(which) {
+    const own = this._editing?.[which]?.domains || [];
+    return own.length || which !== "exclude" ? own : this._editing?.include?.domains || [];
+  }
+
+  // Integrations, manufacturers or models that have an entity in one of these domains.
+  _choicesFor(field, domains) {
+    const all = this._data?.choices?.[field] || [];
+    if (!domains.length) return all;
+    const found = new Set();
+    for (const entry of Object.values(this.hass.entities || {})) {
+      if (!domains.includes(entry.entity_id.split(".")[0])) continue;
+      if (field === "integrations") found.add(entry.platform);
+      else {
+        const device = this.hass.devices?.[entry.device_id];
+        found.add(field === "manufacturers" ? device?.manufacturer : device?.model);
+      }
+    }
+    return all.filter((value) => found.has(value));
+  }
+
+  _selectorFor(field, which) {
+    const narrow = this._pickerDomains(which);
+    // A value already chosen stays listed, so narrowing never hides part of a rule.
+    const chosen = this._editing?.[which]?.[field] || [];
     switch (field) {
       case "labels":
         return { label: { multiple: true } };
@@ -809,18 +835,32 @@ class PropSensePanel extends LitElement {
       case "floors":
         return { floor: { multiple: true } };
       case "devices":
-        return { device: { multiple: true } };
+        return { device: { multiple: true, ...(narrow.length ? { entity: [{ domain: narrow }] } : {}) } };
       case "entities":
+        return { entity: { multiple: true, ...(narrow.length ? { filter: [{ domain: narrow }] } : {}) } };
       case "groups":
         return { entity: { multiple: true } };
       case "capabilities":
-        return { select: { multiple: true, options: CAPABILITY_OPTIONS } };
+        return {
+          select: {
+            multiple: true,
+            options: CAPABILITY_OPTIONS.filter(
+              (o) => !narrow.length || narrow.includes(o.domain) || chosen.includes(o.value)
+            ),
+          },
+        };
       case "entity_categories":
         return { select: { multiple: true, options: CATEGORY_OPTIONS } };
       case "integrations":
       case "manufacturers":
       case "models":
-        return { select: { multiple: true, custom_value: true, options: this._data?.choices?.[field] || [] } };
+        return {
+          select: {
+            multiple: true,
+            custom_value: true,
+            options: [...new Set([...this._choicesFor(field, narrow), ...chosen])],
+          },
+        };
       case "name_patterns":
       case "label_patterns":
         return { select: { multiple: true, custom_value: true, options: [] } };
@@ -840,7 +880,7 @@ class PropSensePanel extends LitElement {
       ${FIELD_HELP[name] ? html`<div class="muted help">${FIELD_HELP[name]}</div>` : nothing}
       <ha-selector
         .hass=${this.hass}
-        .selector=${this._selectorFor(name)}
+        .selector=${this._selectorFor(name, which)}
         .value=${sel[name] || []}
         @value-changed=${(ev) => this._setSelector(which, name, ev.detail.value)}
       ></ha-selector>
