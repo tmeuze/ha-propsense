@@ -1,98 +1,110 @@
 # Changelog
 
-## 0.12.0
+PropSense uses semantic-style versions (`0.MINOR.PATCH`), and every version listed here was published as a [GitHub release](https://github.com/tmeuze/ha-propsense/releases) with a matching tag. Dates are the release dates.
 
-- **Run once** tab: select devices or entities with the rule filters, untick any to leave out, and run actions on each one, one at a time, with an optional delay. Shows each result and can be stopped. Administrators only; nothing is saved as a rule.
-- New filter **Device also has integration**: under Exclude, leaves out every entity on devices that another integration already tracks.
-- **Rule editor pickers follow the domain.** After choosing a domain, the Devices, Entities, Capabilities, Integrations, Manufacturers and Models pickers list only what fits it. Exclude follows the include domains unless it has its own. Values already chosen stay listed.
-- **Display options** on the Settings tab: text size, high contrast and reduce motion, remembered per browser.
-- **Narrow screens:** rule buttons, the editor and the tabs now wrap, so nothing runs off a 320 pixel screen. Controls are at least 44 pixels high on touch screens, and keyboard focus is visible.
-- Error messages end with a next step and offer **Try again**.
-- README reordered to the shared standard with a new overview diagram, an accessibility page, and a Dependabot cooldown.
-- Documentation: a shorter README that leads with what PropSense is for, and a `docs/` folder with the actions, selectors and settings, dashboards, metrics, architecture, ownership, security, credits, decisions and current state. Added `AGENTS.md`.
+Entries up to 0.12.0 were revised on 2026-12-05 to the [conformIT changelog standard](https://github.com/almadon/conformIT/blob/main/docs/changelog-and-versioning.md). Their types, references and some wording were added afterwards from pull requests and commits. Where the record does not say why a change was made, the entry says so.
 
-## 0.11.0
+## Unreleased
 
-- **Rules tab redesign.** Rules are grouped into collapsible sections by what they do (voice and assistants, groups and tags, timers and schedules, dashboards, data export, automation and checks). A rule is listed under the section of its first action. There is a search box and filter chips (a chip matches a rule if any of its actions is in that category). Each rule card shows an icon chip for every action, an entity count, and an Off badge, with a colour accent per category. The collapsed state is remembered in the browser.
-- **Duplicate** a rule from its card to adjust a copy.
-- **Editor:** actions are numbered with icons and category colours, and a quick-add row adds any available action type in one click.
-- Several actions on one rule were already supported; the editor now says so. All actions of a rule share its selection. Use separate rules when actions need different entities.
+### Breaking changes
 
-## 0.10.0
+**Since 0.8.2**
 
-- New built-in action **Show on a dashboard**: rules fill named, titled sections of a dashboard, grouped by area, floor or domain, for an **audience** (everyone, admins, non-admins or specific users). A live dashboard strategy (`strategy: {type: custom:propsense, dashboard: <name>}`) builds the dashboard from the rules each time it loads, so nothing is stored and it cannot drift.
-- New websocket command `propsense/dashboard/resolve`, usable by any logged-in user (it returns only entities the caller can already read, filtered by audience).
-- Audiences are a presentation filter, not access control; the README says what each tool does and does not enforce.
-- Fixed a Home Assistant deprecation warning about iterating the device registry.
+- **Changed (breaking)**: There is no default Metrics URL. Set your own in Settings, or nothing is sent. See [0.8.2](#082---2026-10-26).
 
-## 0.8.2
+### Changes
 
-- **There is no default Metrics URL any more.** An earlier default pointed at one person's own infrastructure, which is meaningless (and wrong) for everyone else. Set your own in Settings. Nothing is sent without a URL, the permission cannot be turned on without one, and the Status page says so. Addresses that earlier versions saved as a default are cleared; a URL you typed yourself is never touched.
-- Examples and test fixtures no longer use personal names.
+- **Changed**: The development build tool esbuild moved from 0.25.12 to 0.28.2, proposed by Dependabot's weekly update, which did not mark it as a security fix. It is used only to build the panel and is not a runtime dependency. ([#17](https://github.com/tmeuze/ha-propsense/pull/17), `927989f`)
 
-## 0.8.1
+## 0.12.0 - 2026-12-01
 
-- Certificate verification is unchanged and is not weakened: with an HTTPS URL the endpoint's certificate must be trusted by the machine Home Assistant runs on. If it is not, sends fail with a TLS error, which PropSense treats like any other failed send (points wait in the buffer and are retried).
+- **Added**: A **Run once** tab that runs actions on a chosen set of devices or entities, one at a time, with an optional delay. A standing rule is the wrong tool for a one-time job. ([#19](https://github.com/tmeuze/ha-propsense/pull/19), `cf5704b`)
+- **Added**: A **Device also has integration** filter, so Exclude can skip devices another integration already tracks. ([#19](https://github.com/tmeuze/ha-propsense/pull/19), `cf5704b`)
+- **Fixed**: The rule editor's device, entity, capability, integration, manufacturer and model pickers listed everything even after a domain was chosen. They now narrow to it. ([#18](https://github.com/tmeuze/ha-propsense/pull/18), `c99c43d`)
+- **Added**: Text size, high contrast and reduce motion options on the Settings tab, to meet the shared accessibility standard. ([#16](https://github.com/tmeuze/ha-propsense/pull/16), `50d2158`)
+- **Fixed**: Rule buttons, the editor and the tabs ran off a 320 pixel screen. They now wrap. ([#16](https://github.com/tmeuze/ha-propsense/pull/16), `50d2158`)
+- **Changed**: Error messages end with a next step and offer **Try again**, and wording such as "dormant" became "paused", so people know what to do. ([#15](https://github.com/tmeuze/ha-propsense/pull/15), `73d7fbe`) ([#16](https://github.com/tmeuze/ha-propsense/pull/16), `50d2158`)
+- **Docs**: The README was shortened and reordered, and the long reference moved to `docs/`, to follow the shared documentation standard. ([#15](https://github.com/tmeuze/ha-propsense/pull/15), `73d7fbe`) ([#16](https://github.com/tmeuze/ha-propsense/pull/16), `50d2158`)
+- **Added**: Dependabot waits for releases to age before proposing them, following the shared dependency policy. ([#16](https://github.com/tmeuze/ha-propsense/pull/16), `50d2158`)
 
-## 0.8.0
+## 0.11.0 - 2026-11-17
 
-- **State-based selection.** Two new selector fields read an entity's own state:
-  - **Current state**: any of a list of states (`on`, `unavailable`, ...).
-  - **Conditions** on the state or an attribute: `state < 20`, `attr:battery_level <= 15`, `state between 10 20`, `attr:hvac_action != idle`. Operators: `<`, `<=`, `>`, `>=`, `=`, `!=`, `between`. Any one condition may hold. A missing value never matches.
-- The plan re-runs when a state change flips what a rule selects, not on every state change: PropSense checks the one entity that changed against the rules that use state, and re-runs (after a 5 second quiet period) only if its answer changed. Rules without state fields cost nothing extra.
-- The editor has a "Current state and attributes" section with a row editor for conditions, and Explain shows an entity's state.
+- **Changed**: The Rules tab groups rules into collapsible sections by what they do, with search, filter chips, an icon for each action and a colour accent. This followed a request to spruce up the interface. ([#14](https://github.com/tmeuze/ha-propsense/pull/14), `5219e68`)
+- **Added**: **Duplicate** on each rule, numbered action cards and a row of buttons to add actions. The reason beyond ease of editing was not recorded. ([#14](https://github.com/tmeuze/ha-propsense/pull/14), `5219e68`)
 
-## 0.7.0
+## 0.10.0 - 2026-11-12
 
-- New built-in action **Ship numeric history to a metrics endpoint**: entities a rule selects (by label, integration, name pattern and so on) have their numeric states sent in the InfluxDB line protocol (for example to a VictoriaMetrics `/write` endpoint). Opt-in: nothing is sent until **Allow sending data off this instance** is turned on, and data goes only to the **Metrics URL** setting, which you set yourself (there is no default). No credentials are used or stored.
-  - Only numeric states are sent (booleans as 1/0 if you ask), at most one point per entity per interval (default 60 s, latest value wins), batched every 30 s, and a rule may select at most 200 entities (adjustable up to 1000).
-  - If the endpoint is unreachable, points wait in a bounded in-memory buffer (5000 points) and the oldest are dropped when it is full. The buffer is not saved, so a restart loses what had not been sent. Dry run and withdrawing the permission discard the buffer and send nothing.
-  - The Status page shows the target, points sent, waiting and dropped, and the last error.
-- Actions can now have their own entity limit (the metrics cap) instead of the shared `max_exposed`.
-- Status page shows readable names for each action target instead of raw configuration.
+- **Added**: **Show on a dashboard** action, a live `custom:propsense` dashboard strategy and audiences, so guest and kiosk dashboards follow the rules and cannot drift. Audiences are not access control. ([#13](https://github.com/tmeuze/ha-propsense/pull/13), `2d091d5`)
+- **Added**: The `propsense/dashboard/resolve` websocket command, which the strategy needs because it runs in any viewer's browser. ([#13](https://github.com/tmeuze/ha-propsense/pull/13), `2d091d5`)
+- **Fixed**: A Home Assistant deprecation warning about iterating the device registry. ([#13](https://github.com/tmeuze/ha-propsense/pull/13), `2d091d5`)
 
-## 0.6.0
+## 0.9.0 - 2026-11-12 (reconstructed from git history)
 
-- Six new selector fields, so rules need fewer labels:
-  - **Integrations** (where an entity comes from, for example `hue`).
-  - **Manufacturers** and **Models** of the entity's device, with wildcards.
-  - **Entity categories** (primary, config, diagnostic).
-  - **Name or entity id patterns** with `*` and `?` wildcards, matched against both the id and the name.
-  - **Label name patterns**, for example `Expose: *` matches every label that starts that way, whatever its id.
-- The editor groups the new fields under "More filters", offers the integrations, manufacturers and models you actually have, and the Explain tab shows these facts for an entity.
+This version was released without a changelog section.
 
-## 0.5.0
+- **Added**: **Apply a label**, so rules can tag entities from their metadata and feed other rules. ([#12](https://github.com/tmeuze/ha-propsense/pull/12), `0685ec8`)
+- **Added**: **Give a voice alias**, which keeps an alias on the selected entities. The reason was not recorded in the pull request. ([#12](https://github.com/tmeuze/ha-propsense/pull/12), `0685ec8`)
+- **Added**: **Flag in Repairs**, a hygiene check that lists entities without changing them. ([#12](https://github.com/tmeuze/ha-propsense/pull/12), `0685ec8`)
+- **Added**: **Run actions when an entity enters or leaves**, because Home Assistant has no trigger for a label being added. ([#12](https://github.com/tmeuze/ha-propsense/pull/12), `0685ec8`)
+- **Added**: A loop breaker that pauses applying when rules keep undoing each other. ([#12](https://github.com/tmeuze/ha-propsense/pull/12), `0685ec8`)
 
-- New built-in action **Turn on or off on a timer or schedule**:
-  - **Auto-off timer**: turn entities off (or on) after they have been on (or off) for a set time. It watches the entity's state, so manual and in-Home-Assistant changes are treated the same. Deadlines are stored as absolute times, so restarts neither reset nor lose them, and the state is re-checked before acting.
-  - **Time of day** and **sunrise/sunset** (with an offset) triggers, optionally on chosen weekdays, with an optional catch-up window for triggers missed while Home Assistant was down.
-  - Locks, alarms and cameras are never touched (blocked domains); dry run stops everything from firing.
-- Panel: rule templates (auto-off, lights on at sunset, lights off at night, expose, dynamic group), a plain-language editor for the schedule action, rule cards that say what each rule does, running timers and next runs on the Status page, confirmation toasts, and the draft preview now shows only what that rule skipped.
-- Extension API: providers can implement `async_start`, `async_stop` and `status`.
+## 0.8.2 - 2026-10-26
 
-## 0.4.0
+### Breaking changes
 
-- Capabilities now cover more than lights: covers (`position`, `tilt`), fans (`speed`, `oscillate`, `direction`, `preset`) and climate entities (`heat`, `cool`, `heat_cool`, `auto`, `dry`, `fan_only`, `target_temp`). The selector field is simply called **Capabilities**.
+- **Changed (breaking)**: There is no default Metrics URL any more. Anyone relying on a saved default must set their own in Settings. Saved copies of the old defaults are cleared, and a URL you typed yourself is not touched. ([#11](https://github.com/tmeuze/ha-propsense/pull/11), `d19d6c6`)
 
-## 0.3.0
+### Changes
 
-- New built-in action **Keep a group's members in sync**: rules decide the members of a group helper (light, switch, fan, cover, media player or valve group). Name an existing group to edit, or give a name and PropSense creates the group. Managed groups get the `[PropSense]` label. Rules are the single source of truth: members added by hand are removed.
-- New selector field **Light capabilities** (on/off, brightness, white temperature, color, white channel), read from a light's supported color modes.
-- Extension API: providers can `validate` configs, filter members with `accepts`, and get an `async_sync` housekeeping hook.
+- **Fixed**: Earlier defaults pointed at one installation's own infrastructure, which is wrong for a public project. ([#11](https://github.com/tmeuze/ha-propsense/pull/11), `d19d6c6`)
+- **Changed**: Examples and test fixtures no longer use personal names. ([#11](https://github.com/tmeuze/ha-propsense/pull/11), `d19d6c6`)
 
-## 0.2.0
+## 0.8.1 - 2026-10-26
 
-- **PropSense panel** in the sidebar (admin only): rule list with enable switches, a rule editor with live preview of what a rule selects, a status page with dry run and apply, an "explain this entity" page, and settings.
-- Websocket API (`propsense/...`) behind the panel.
-- Rules carry a list of actions. Exposure is the built-in `expose` action; 0.1 rules migrate automatically.
-- Extension API (`custom_components/propsense/api.py`): other integrations register action types, either `state` (reconciled) or `edge` (fires on enter or leave).
-- New setting "Allow third-party actions" (off by default). Rules using unavailable or disallowed action types stay dormant and never remove anything.
-- Rules are stored in PropSense's own storage instead of the config entry options (migrated on first start).
+Correction, 2026-12-05: the earlier entry mentioned only certificate checking and left out what this version changed.
 
-## 0.1.0
+- **Changed**: The default Metrics URL was replaced, and installs that still had the previous default were moved to the new one. The new default was also specific to one installation, and 0.8.2 removed it. The reason for the replacement was not recorded. ([#10](https://github.com/tmeuze/ha-propsense/pull/10), `1467d6b`)
+- **Docs**: Certificate checking is unchanged: an HTTPS endpoint's certificate must be trusted by the Home Assistant machine. ([#10](https://github.com/tmeuze/ha-propsense/pull/10), `1467d6b`)
 
-- Rules engine: selectors over labels, areas, floors, domains, device classes, entities, devices and groups, with per-rule excludes.
-- Action: expose matching entities to Assist, Alexa and Google Assistant.
-- Rules are the single source of truth for each managed assistant.
-- Safety: blocked domains, `max_exposed` guard with a Repairs issue, dry run.
-- Options flow for rules and settings, status sensor, diagnostics, `propsense.resync` and `propsense.preview` services.
+## 0.8.0 - 2026-10-26
+
+- **Added**: Selection by current state and by conditions on the state or an attribute, such as `attr:battery_level <= 15`. Rules re-run only when a state change alters what they select, to avoid work on every change. ([#9](https://github.com/tmeuze/ha-propsense/pull/9), `9576bb3`)
+- **Added**: A condition editor, and state in Explain. The reason was not recorded. ([#9](https://github.com/tmeuze/ha-propsense/pull/9), `9576bb3`)
+
+## 0.7.0 - 2026-10-26
+
+Correction, 2026-12-05: an earlier edit of this entry said there was no default Metrics URL. This version did ship with one, removed in 0.8.2.
+
+- **Added**: An opt-in action that sends the numeric history of selected entities to one metrics endpoint in the InfluxDB line protocol, with no YAML. Nothing is sent until sending data is allowed. ([#8](https://github.com/tmeuze/ha-propsense/pull/8), `897da81`)
+- **Changed**: Actions can set their own entity limit, which the metrics action needs. ([#8](https://github.com/tmeuze/ha-propsense/pull/8), `897da81`)
+- **Changed**: The Status page shows readable target names. The reason was not recorded. ([#8](https://github.com/tmeuze/ha-propsense/pull/8), `897da81`)
+
+## 0.6.0 - 2026-10-25
+
+- **Added**: Selection by integration, manufacturer, model, entity category, name pattern and label name pattern, so fewer rules need a label. ([#7](https://github.com/tmeuze/ha-propsense/pull/7), `06b8bc3`)
+
+## 0.5.0 - 2026-10-25
+
+- **Added**: Auto-off timers that survive restarts, and time, sunrise and sunset schedules, for switching outlets and lights. The pull request records no further reason. ([#6](https://github.com/tmeuze/ha-propsense/pull/6), `e7857ef`)
+- **Added**: Rule templates, a schedule editor and timer status in the panel. The reason was not recorded. ([#6](https://github.com/tmeuze/ha-propsense/pull/6), `e7857ef`)
+- **Added**: Start, stop and status hooks in the extension API. The reason was not recorded. ([#6](https://github.com/tmeuze/ha-propsense/pull/6), `e7857ef`)
+
+## 0.4.0 - 2026-10-23
+
+- **Added**: Capabilities for covers, fans and climate entities, which until then existed only for lights. The reason was not recorded. ([#5](https://github.com/tmeuze/ha-propsense/pull/5), `5b197e2`)
+
+## 0.3.0 - 2026-10-23
+
+- **Added**: An action that keeps a group helper's members equal to a rule, with the rules as the single source of truth. The reason for adding it was not recorded. ([#4](https://github.com/tmeuze/ha-propsense/pull/4), `e307f09`)
+- **Added**: A light capabilities filter, and validation hooks in the extension API, which the group action uses. ([#4](https://github.com/tmeuze/ha-propsense/pull/4), `e307f09`)
+
+## 0.2.0 - 2026-10-21
+
+- **Added**: The administrator sidebar panel and the websocket API behind it, as the main way to manage rules. ([#3](https://github.com/tmeuze/ha-propsense/pull/3), `31e3730`)
+- **Added**: An extension API so other integrations can register actions, off by default for third parties. ([#2](https://github.com/tmeuze/ha-propsense/pull/2), `28e7ae6`)
+- **Changed**: Rules hold a list of actions and moved to PropSense's own storage, migrated automatically, to support more than exposure. ([#2](https://github.com/tmeuze/ha-propsense/pull/2), `28e7ae6`)
+
+## 0.1.0 - 2026-10-21
+
+- **Added**: The rules engine and the action that exposes selected entities to voice assistants, with blocked domains, a size limit and dry run, so exposure follows labels instead of boxes ticked by hand. This is the first version. (commit [`0d7b65b`](https://github.com/tmeuze/ha-propsense/commit/0d7b65b))
+- **Docs**: README, licence, CI and the plan for the full integration. ([#1](https://github.com/tmeuze/ha-propsense/pull/1), `355f9f2`)
